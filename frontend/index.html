@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <title>Marketplace Products</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; background-color: #f4f4f9; }
+    .card { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+    input { display: block; margin-bottom: 10px; width: 100%; max-width: 400px; padding: 8px; }
+    button { padding: 10px 15px; background-color: #28a745; color: white; border: none; cursor: pointer; border-radius: 4px; }
+    button:hover { background-color: #218838; }
+    table { width: 100%; border-collapse: collapse; background: white; margin-top: 10px; }
+    th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+    th { background-color: #007bff; color: white; }
+    img { width: 80px; height: 80px; object-fit: cover; border-radius: 4px; }
+  </style>
+</head>
+<body>
+
+  <h1>Децентралізований Маркетплейс</h1>
+  <button id="connectBtn" onclick="connectWallet()">Підключити гаманець</button>
+  <p id="walletAddress"></p>
+
+  <div class="card">
+    <h3>Створити новий продукт</h3>
+    <input type="text" id="pName" placeholder="Назва продукту">
+    <input type="text" id="pDesc" placeholder="Опис">
+    <input type="number" id="pPrice" placeholder="Ціна (в Wei або ETH)">
+    <input type="text" id="pImg" placeholder="URL картинки (https://...)">
+    <button onclick="createProduct()">Створити</button>
+  </div>
+
+  <div class="card">
+    <h3>Список продуктів</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Картинка</th>
+          <th>Назва</th>
+          <th>Опис</th>
+          <th>Ціна</th>
+          <th>Адреса Акаунта</th>
+          <th>Дата Створення</th>
+        </tr>
+      </thead>
+      <tbody id="productsTable">
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    const CONTRACT_ADDRESS = "0xВашаАдресаКонтракту"; 
+    const CONTRACT_ABI = [
+      "function createProduct(string _name, string _description, uint256 _price, string _imageUrl) external",
+      "function getAllProducts() external view returns (tuple(string name, string description, uint256 price, address owner, uint256 timestamp, string imageUrl)[])"
+    ];
+
+    let provider;
+    let signer;
+    let contract;
+
+    async function connectWallet() {
+      if (window.ethereum) {
+        provider = new ethers.BrowserProvider(window.ethereum);
+        signer = await provider.getSigner();
+        const address = await signer.getAddress();
+        document.getElementById("walletAddress").innerText = "Акаунт: " + address;
+        
+        contract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
+        loadProducts();
+      } else {
+        alert("Будь ласка, встановіть MetaMask!");
+      }
+    }
+
+    async function createProduct() {
+      const name = document.getElementById("pName").value;
+      const desc = document.getElementById("pDesc").value;
+      const price = document.getElementById("pPrice").value;
+      const img = document.getElementById("pImg").value;
+
+      if (!name || !price) {
+        alert("Заповніть назву та ціну!");
+        return;
+      }
+
+      try {
+        const tx = await contract.createProduct(name, desc, price, img);
+        await tx.wait();
+        alert("Продукт успішно створено!");
+        loadProducts();
+      } catch (err) {
+        console.error(err);
+        alert("Помилка при створенні продукту");
+      }
+    }
+
+    async function loadProducts() {
+      const tableBody = document.getElementById("productsTable");
+      tableBody.innerHTML = "";
+
+      const products = await contract.getAllProducts();
+
+      products.forEach(p => {
+        const row = document.createElement("tr");
+
+        const date = new Date(Number(p.timestamp) * 1000).toLocaleString();
+
+        row.innerHTML = `
+          <td><img src="${p.imageUrl}" alt="Product" onerror="this.src='https://via.placeholder.com/80'"></td>
+          <td><b>${p.name}</b></td>
+          <td>${p.description}</td>
+          <td>${p.price.toString()}</td>
+          <td><code>${p.owner}</code></td>
+          <td>${date}</td>
+        `;
+
+        tableBody.appendChild(row);
+      });
+    }
+  </script>
+</body>
+</html>
